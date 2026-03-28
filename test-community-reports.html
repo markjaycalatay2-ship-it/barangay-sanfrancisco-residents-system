@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Community Reports</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <h1>Barangay San Francisco Resident Report System</h1>
+        <div class="user-info">
+            <span>Welcome, <span id="userFullName">Loading...</span></span>
+            <button class="btn btn-secondary btn-sm" onclick="logout()">Logout</button>
+        </div>
+    </header>
+
+    <div class="layout-container">
+        <aside class="sidebar">
+            <nav>
+                <a href="/resident-dashboard">Dashboard</a>
+                <a href="/new-report">New Report</a>
+                <a href="/community-reports" class="active">Community Reports</a>
+                <a href="/my-reports">My Reports</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div class="card">
+                <h2>Community Reports</h2>
+                <p>View all reports submitted by residents of Barangay San Francisco.</p>
+            </div>
+
+            <div class="card">
+                <div id="alert-container"></div>
+                <div id="reportsContainer">
+                    <div class="loading">Loading community reports...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let reports = [];
+        let currentUserId = null;
+
+        // Load user information
+        async function loadUserInfo() {
+            try {
+                const response = await fetch('/api/user-info');
+                if (response.ok) {
+                    const user = await response.json();
+                    currentUserId = user.userId;
+                    document.getElementById('userFullName').textContent = user.fullName;
+                    console.log('User loaded:', user);
+                    loadReports();
+                } else {
+                    window.location.href = '/login';
+                }
+            } catch (error) {
+                console.error('Error loading user:', error);
+                window.location.href = '/login';
+            }
+        }
+
+        // Load reports
+        async function loadReports() {
+            try {
+                console.log('Loading community reports...');
+                const response = await fetch('/api/reports');
+                console.log('Response status:', response.status);
+                if (response.ok) {
+                    reports = await response.json();
+                    console.log('Reports loaded:', reports.length);
+                    console.log('Reports data:', reports);
+                    displayReports(reports);
+                } else {
+                    console.error('Failed to load reports:', response.statusText);
+                    showAlert('Failed to load reports', 'error');
+                }
+            } catch (error) {
+                console.error('Error loading reports:', error);
+                showAlert('An error occurred while loading reports', 'error');
+            }
+        }
+
+        // Display reports
+        function displayReports(reportsToDisplay) {
+            const container = document.getElementById('reportsContainer');
+            console.log('DisplayReports called with:', reportsToDisplay.length, 'reports');
+            
+            if (reportsToDisplay.length === 0) {
+                console.log('No reports to display');
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No reports found</h3>
+                        <p>No reports have been submitted by residents yet.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            console.log('Building table...');
+            let tableHTML = `
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Resident</th>
+                                <th>Description</th>
+                                <th>Location</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+            
+            reportsToDisplay.forEach(report => {
+                const isOwnReport = report.user_id === currentUserId;
+                console.log(`Adding report: ${report.resident_name}`);
+                tableHTML += `
+                    <tr>
+                        <td><strong>${report.resident_name}</strong>${isOwnReport ? ' <span style="color: #27ae60;">(You)</span>' : ''}</td>
+                        <td>${report.description.length > 100 ? report.description.substring(0, 100) + '...' : report.description}</td>
+                        <td>${report.location}</td>
+                        <td>${new Date(report.created_at).toLocaleDateString()}</td>
+                        <td><span class="status-badge status-${report.status}">${report.status}</span></td>
+                    </tr>
+                `;
+            });
+            
+            tableHTML += `
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            console.log('Setting HTML...');
+            container.innerHTML = tableHTML;
+            console.log('Done!');
+        }
+
+        // Show alert
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alert-container');
+            alertContainer.innerHTML = `
+                <div class="alert alert-${type}">
+                    ${message}
+                </div>
+            `;
+            
+            setTimeout(() => {
+                alertContainer.innerHTML = '';
+            }, 5000);
+        }
+
+        // Logout
+        async function logout() {
+            try {
+                await fetch('/logout', { method: 'POST' });
+                window.location.href = '/login';
+            } catch (error) {
+                window.location.href = '/login';
+            }
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Page loaded, starting...');
+            loadUserInfo();
+        });
+    </script>
+</body>
+</html>
